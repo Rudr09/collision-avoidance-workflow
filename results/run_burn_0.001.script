@@ -1,0 +1,70 @@
+%------------------------------------------------------------
+% Collision Avoidance Planning Workflow - TEMPLATE
+% Python replaces 0.001 and /home/dharshinisubramani/collision-avoidance-workflow/results/miss_report_0.001.txt before each run.
+%------------------------------------------------------------
+
+Create Spacecraft Sat;
+Sat.DateFormat = UTCGregorian;
+Sat.Epoch = '01 Jan 2027 00:00:00.000';
+Sat.CoordinateSystem = EarthMJ2000Eq;
+Sat.DisplayStateType = Keplerian;
+Sat.SMA = 7000;
+Sat.ECC = 0.001;
+Sat.INC = 98;
+Sat.RAAN = 0;
+Sat.AOP = 0;
+Sat.TA = 0;
+
+Create Spacecraft Debris;
+Debris.DateFormat = UTCGregorian;
+Debris.Epoch = '01 Jan 2027 00:00:00.000';
+Debris.CoordinateSystem = EarthMJ2000Eq;
+Debris.DisplayStateType = Keplerian;
+Debris.SMA = 7000;
+Debris.ECC = 0.001;
+Debris.INC = 98;
+Debris.RAAN = 0.05;
+Debris.AOP = 0;
+Debris.TA = 0;
+
+Create ForceModel FM;
+FM.CentralBody = Earth;
+FM.PrimaryBodies = {Earth};
+FM.Drag = None;
+FM.SRP = Off;
+FM.GravityField.Earth.Degree = 4;
+FM.GravityField.Earth.Order = 4;
+FM.GravityField.Earth.PotentialFile = 'JGM2.cof';
+
+Create Propagator Prop;
+Prop.FM = FM;
+Prop.Type = RungeKutta89;
+Prop.InitialStepSize = 60;
+Prop.Accuracy = 1e-11;
+Prop.MinStep = 0.001;
+Prop.MaxStep = 300;
+
+Create Variable missDistance;
+Create Variable I;
+
+Create ImpulsiveBurn AvoidBurn;
+AvoidBurn.CoordinateSystem = Local;
+AvoidBurn.Origin = Earth;
+AvoidBurn.Axes = VNB;
+AvoidBurn.Element1 = 0.001;   % along-track (V) burn, km/s
+AvoidBurn.Element2 = 0;
+AvoidBurn.Element3 = 0;
+
+Create ReportFile MissReport;
+MissReport.Filename = '/home/dharshinisubramani/collision-avoidance-workflow/results/miss_report_0.001.txt';
+MissReport.WriteHeaders = true;
+
+BeginMissionSequence;
+
+Maneuver AvoidBurn(Sat);
+
+For I = 1:1:100;
+   Propagate Prop(Sat, Debris) {Sat.ElapsedSecs = 60};
+   GMAT missDistance = sqrt((Sat.EarthMJ2000Eq.X - Debris.EarthMJ2000Eq.X)^2 + (Sat.EarthMJ2000Eq.Y - Debris.EarthMJ2000Eq.Y)^2 + (Sat.EarthMJ2000Eq.Z - Debris.EarthMJ2000Eq.Z)^2);
+   Report MissReport Sat.ElapsedSecs missDistance;
+EndFor;
